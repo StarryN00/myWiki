@@ -1,0 +1,203 @@
+{
+  "project": "myWiki",
+  "branchName": "ralph/p0-foundation",
+  "description": "P0 地基（W1–W2）— 项目脚手架、用户认证（邮箱/用户名注册登录，无 OAuth）、桌面三栏布局壳 + 移动端响应式、接入 Claude 流式对话",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "项目脚手架初始化",
+      "description": "作为开发者，我需要一个结构清晰的 Next.js 15 + TypeScript + Tailwind + shadcn/ui 项目骨架，以便后续功能开发。",
+      "acceptanceCriteria": [
+        "使用 create-next-app 创建 Next.js 15 App Router + TypeScript 项目，strict mode 开启",
+        "安装并配置 Tailwind CSS",
+        "安装并初始化 shadcn/ui（neutral 色板）",
+        "目录结构包含：app/（路由）、components/（UI 组件）、lib/（工具/服务）、types/（TypeScript 类型）",
+        "配置 @/ 路径别名",
+        "创建 .env.local.example，列出所需环境变量：NEXT_PUBLIC_SUPABASE_URL、NEXT_PUBLIC_SUPABASE_ANON_KEY、SUPABASE_SERVICE_ROLE_KEY、ANTHROPIC_API_KEY",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Supabase 连接配置 + 核心数据表",
+      "description": "作为开发者，我需要 Supabase 连接和 users/workspaces/user_settings 表，以便后续认证和数据存储。",
+      "acceptanceCriteria": [
+        "安装 @supabase/supabase-js 和 @supabase/ssr",
+        "创建 lib/supabase/client.ts（浏览器端 createBrowserClient）",
+        "创建 lib/supabase/server.ts（服务端 createServerClient，读取 cookies）",
+        "在 Supabase 中创建 users 表：id uuid PK, username VARCHAR UNIQUE NOT NULL, email VARCHAR UNIQUE NULL, display_name TEXT, email_verified_at TIMESTAMP NULL, created_at TIMESTAMPTZ DEFAULT now()",
+        "在 Supabase 中创建 workspaces 表：id uuid PK, owner_id uuid FK users.id, name TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now()",
+        "在 Supabase 中创建 user_settings 表：user_id uuid PK FK users.id, default_model TEXT DEFAULT 'claude', byok_keys_jsonb JSONB DEFAULT '{}', locale TEXT DEFAULT 'zh-CN', onboarding_step INT DEFAULT 0, onboarding_completed_at TIMESTAMPTZ NULL",
+        "所有表开启 Supabase RLS，初始策略：用户只能读写 owner_id/user_id 等于 auth.uid() 的行",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "路由鉴权中间件",
+      "description": "作为开发者，我需要 Next.js middleware 保护受登录保护的路由，未登录用户自动重定向到登录页。",
+      "acceptanceCriteria": [
+        "创建 middleware.ts，使用 Supabase SSR 验证 session cookie",
+        "受保护路由前缀（/、/chat、/wiki、/onboarding、/settings）未登录时重定向到 /auth/login，并携带 redirectTo 参数",
+        "公开路由（/auth/*）已登录时重定向到 /",
+        "middleware 的 matcher 配置正确排除 _next/static、_next/image、favicon.ico 等静态资源",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "邮箱注册页面",
+      "description": "作为新用户，我希望通过邮箱 + 密码注册账号，注册成功后跳转 onboarding。",
+      "acceptanceCriteria": [
+        "路由 /auth/register，默认显示邮箱注册表单",
+        "表单字段：邮箱输入框、密码输入框（min 8位）、确认密码输入框",
+        "客户端校验：邮箱格式、密码长度 ≥ 8、两次密码一致；不满足时按钮 disabled 并显示错误提示",
+        "提交成功后：在 users 表创建记录（username 系统自动生成格式 user_随机6位字母数字）、创建对应 workspaces 记录（name='我的工作空间'）、创建 user_settings 记录",
+        "注册成功后跳转 /onboarding",
+        "邮箱已存在时显示中文错误：'该邮箱已被注册'",
+        "页面有'切换到用户名注册'链接跳转 /auth/register?mode=username",
+        "页面有'已有账号？登录'链接跳转 /auth/login",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "用户名注册页面",
+      "description": "作为新用户，我希望通过用户名 + 密码注册（邮箱选填），方便快速注册。",
+      "acceptanceCriteria": [
+        "路由 /auth/register?mode=username，显示用户名注册表单",
+        "表单字段：用户名输入框（3-20位，仅字母/数字/下划线，placeholder 说明规则）、密码输入框、邮箱输入框（选填，label 注明'用于找回密码，建议填写'）",
+        "用户名唯一性异步校验：输入停止 500ms 后查询 users 表，输入框右侧显示'✓ 可用'（绿色）或'✗ 已被使用'（红色）",
+        "提交成功后：创建 users 记录（display_name 默认等于 username）、workspaces 记录、user_settings 记录，然后跳转 /onboarding",
+        "页面有'切换到邮箱注册'链接",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "登录页面",
+      "description": "作为已注册用户，我希望通过邮箱或用户名 + 密码登录，登录后进入主界面。",
+      "acceptanceCriteria": [
+        "路由 /auth/login",
+        "输入框 placeholder：'邮箱或用户名'（服务端兼容两种登录方式：先按邮箱查，找不到按用户名查）",
+        "密码输入框，有显示/隐藏密码切换图标",
+        "登录成功后：若 user_settings.onboarding_completed_at 为 NULL 则跳转 /onboarding，否则跳转 /",
+        "登录失败显示中文错误：'邮箱/用户名或密码不正确'",
+        "'忘记密码'文字链接（跳转 /auth/forgot-password，该页面显示'功能即将上线'即可）",
+        "'还没有账号？立即注册'链接跳转 /auth/register",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "桌面三栏布局壳 + 设计 Tokens",
+      "description": "作为用户，我需要看到产品主布局框架（三栏结构），设计 tokens 作为全局 CSS 变量定义，支撑后续组件开发。",
+      "acceptanceCriteria": [
+        "在 app/globals.css 中定义 CSS 变量（暗色）：--bg-1: #0E0E10, --bg-2: #15141A, --bg-3: #1D1C22, --accent: #C8945A, --accent-soft: rgba(200,148,90,0.1), --accent-line: rgba(200,148,90,0.3), --text-1: #F0EDE8, --text-2: #C4BFB8, --text-3: #8B8580, --text-4: #5A5550, --line: rgba(255,255,255,0.07)",
+        "路由 / 已登录才能访问（由 middleware 保证）",
+        "顶部栏 TopBar：高度 48px，左侧文字 logo 'myWiki'（衬线字体，font-family: Georgia, serif），中间 '新对话' 占位标题，右侧文字 'Claude' + 图标按钮 ⌘K；底部 1px solid var(--line) 边框",
+        "左侧栏 LeftSidebar：宽 240px，固定，背景 var(--bg-1)，内容区占位文字 '知识库列表'（淡灰）",
+        "中间主区域：flex:1，背景 var(--bg-2)，内容区占位文字 '对话区域'（淡灰居中）",
+        "右侧栏 RightPane：宽 280px，固定，背景 var(--bg-1)，内容区占位文字 '上下文'（淡灰）",
+        "三栏之间用 1px solid var(--line) 分隔线",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "移动端响应式布局壳",
+      "description": "作为移动端用户，我需要适合手机使用的布局：单栏 + 左侧抽屉 + 底部 Tab Bar。",
+      "acceptanceCriteria": [
+        "断点 < 768px 时自动切换移动布局：左栏和右栏隐藏，主区域全宽",
+        "移动端 TopBar：左侧 hamburger 菜单图标，中间标题，右侧模型名",
+        "点击 hamburger 从左侧滑入抽屉（Drawer）：宽 280px，背景 var(--bg-1)，显示占位文字 '知识库列表'；点击遮罩或抽屉内叉号关闭",
+        "底部固定 Tab Bar：高度 56px，背景 var(--bg-1)，顶部 1px border；三个等宽 tab：💬 对话 / 📑 卡片 / 🔍 搜索；当前选中 tab 文字颜色 var(--accent)",
+        "Tab Bar 上方预留 iOS safe area（env(safe-area-inset-bottom)）",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Claude 流式对话 API Route",
+      "description": "作为开发者，我需要 /api/chat Route Handler 接入 Claude，支持流式输出，API key 仅在服务端使用。",
+      "acceptanceCriteria": [
+        "安装 ai（Vercel AI SDK）和 @ai-sdk/anthropic",
+        "创建 POST /api/chat Route Handler，接收 body: { messages: CoreMessage[], conversationId?: string }",
+        "使用 streamText，模型 claude-3-5-haiku-20241022，API key 从环境变量 ANTHROPIC_API_KEY 读取",
+        "返回 Vercel AI SDK 标准流式响应（toDataStreamResponse()）",
+        "请求体缺失 messages 时返回 400 + JSON 错误信息 { error: '缺少 messages 参数' }",
+        "ANTHROPIC_API_KEY 未配置时返回 500 + JSON 错误信息 { error: 'LLM 服务未配置' }",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "conversations + messages 数据表",
+      "description": "作为开发者，我需要 conversations 和 messages 表存储对话数据，以便持久化聊天记录。",
+      "acceptanceCriteria": [
+        "创建 conversations 表：id uuid PK DEFAULT gen_random_uuid(), workspace_id uuid FK workspaces.id NOT NULL, title TEXT NOT NULL DEFAULT '新对话', model TEXT NOT NULL DEFAULT 'claude', primary_category_id uuid NULL, created_at TIMESTAMPTZ DEFAULT now()",
+        "创建 messages 表：id uuid PK DEFAULT gen_random_uuid(), conversation_id uuid FK conversations.id NOT NULL, role TEXT CHECK(role IN ('user','assistant')) NOT NULL, content_md TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ DEFAULT now()",
+        "两张表开启 RLS，策略：通过 conversations.workspace_id 关联校验 workspace 属于当前用户",
+        "创建 Server Action createConversation(workspaceId: string): Promise<Conversation>，插入 conversations 记录并返回",
+        "创建 Server Action saveMessage(conversationId: string, role: string, content: string): Promise<Message>，插入 messages 记录",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "基础对话界面 UI",
+      "description": "作为用户，我希望在主界面（中栏）与 Claude 进行对话，看到流式输出，消息持久化保存。",
+      "acceptanceCriteria": [
+        "页面加载时若无对话，自动创建一个新 conversation（调用 createConversation），从 DB 加载历史 messages",
+        "中栏顶部 meta 行：左侧 '未分类' chip（背景 var(--bg-3)，圆角 6px，文字 var(--text-3)），右侧消息计数文字（如 '3 条消息'）",
+        "用户消息：右对齐，无背景气泡，纯文本，字色 var(--text-1)，右下方灰色相对时间戳（var(--text-4)，11px）",
+        "AI 消息：左对齐，左侧 2px solid var(--accent) 细线（padding-left: 12px），文字 var(--text-1)，流式逐字显示",
+        "消息列表为空时显示空状态文字：'和 AI 聊点什么吧'（居中，var(--text-4)）",
+        "底部输入框：圆角 12px，背景 var(--bg-3)，border 1px solid var(--line)；多行 textarea，min 1行 max 6行自动扩展；聚焦时 border 变为 1px solid var(--accent-line)；Enter 发送消息，Shift+Enter 换行",
+        "输入框右下角显示模型名 'Claude'（var(--text-3)，12px）",
+        "发送消息后：调用 saveMessage 保存用户消息，调用 /api/chat 获取流式回复，回复结束后调用 saveMessage 保存 AI 消息",
+        "发送中输入框 disabled，显示 loading 状态（光标动画或 '...' 占位）",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

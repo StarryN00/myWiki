@@ -1,0 +1,18 @@
+# Ralph Progress — myWiki P0 地基
+Branch: ralph/p0-foundation
+Started: 2026-04-29
+
+## Stories
+- [ ] US-001: 项目脚手架初始化
+- [ ] US-002: Supabase 连接配置 + 核心数据表
+- [ ] US-003: 路由鉴权中间件
+- [ ] US-004: 邮箱注册页面
+- [ ] US-005: 用户名注册页面
+- [ ] US-006: 登录页面
+- [ ] US-007: 桌面三栏布局壳 + 设计 Tokens
+- [ ] US-008: 移动端响应式布局壳
+- [ ] US-009: Claude 流式对话 API Route
+- [ ] US-010: conversations + messages 数据表
+- [ ] US-011: 基础对话界面 UI
+
+## Log
